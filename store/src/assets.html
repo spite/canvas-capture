@@ -1,0 +1,316 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CanvasCapture store assets</title>
+<script src="icon.js"></script>
+<style>
+  :root {
+    --teal: #13818d; --teal-2: #2fbec1; --ink: #0b1620; --ink-2: #13222e; --paper: #f4f7f8;
+    --orange: #ff8a3d; --ui: #ffffff; --ui-line: #e2e6ea; --ui-muted: #5f6b76;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; overflow: hidden; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: #fff; background: var(--ink); }
+  .stage { position: relative; overflow: hidden;
+           background: radial-gradient(120% 90% at 50% 0%, #17394a 0%, var(--ink) 60%); }
+
+  /* Screenshot layout: caption on top, window below. */
+  .shot { width: 1280px; height: 800px; padding: 44px 72px 0; }
+  .caption { text-align: center; margin-bottom: 30px; }
+  .caption h1 { margin: 0; font-size: 38px; font-weight: 700; letter-spacing: -0.5px; }
+  .caption p { margin: 8px 0 0; font-size: 19px; color: #a9c3cc; }
+  .caption em { font-style: normal; color: var(--teal-2); }
+
+  /* Generic browser window. */
+  .win { position: relative; margin: 0 auto; width: 1136px; height: 600px; background: var(--ui); color: #1c1e21;
+         border-radius: 12px 12px 0 0; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+  .bar { height: 48px; display: flex; align-items: center; gap: 14px; padding: 0 14px; background: #eef1f3;
+         border-bottom: 1px solid var(--ui-line); }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 12px; height: 12px; border-radius: 50%; background: #c9cfd4; }
+  .url { flex: 1; height: 30px; border-radius: 15px; background: #fff; border: 1px solid var(--ui-line);
+         display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--ui-muted); }
+  .url b { color: #1c1e21; font-weight: 400; }
+  .ext { position: relative; width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; }
+  .ext.on { background: #dde3e7; }
+  .ext img { width: 20px; height: 20px; }
+  .badge { position: absolute; right: -3px; bottom: -2px; min-width: 16px; height: 14px; padding: 0 3px; border-radius: 3px;
+           background: #2e7d32; color: #fff; font: 700 10px/14px "Segoe UI", sans-serif; text-align: center; }
+  .page { position: absolute; inset: 48px 0 0; }
+
+  /* Demo web page inside the window. */
+  .demo { padding: 22px 28px; display: grid; grid-template-columns: 1fr 250px; gap: 18px; height: 100%; background: #0f1a22; color: #dbe6ea; }
+  .demo h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; }
+  .demo .main { position: relative; border-radius: 8px; overflow: hidden; }
+  .demo .main canvas { display: block; width: 100%; height: 100%; }
+  .side { display: grid; gap: 14px; align-content: start; }
+  .panel { background: #172630; border-radius: 8px; padding: 12px; font-size: 12px; color: #9fb4bd; }
+  .panel canvas { display: block; width: 100%; margin-top: 8px; border-radius: 4px; }
+
+  /* Chrome-style context menu. */
+  .menu { position: absolute; background: #fff; color: #1f1f1f; border-radius: 8px; padding: 6px 0; font-size: 13px;
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.06); min-width: 230px; }
+  .menu div { padding: 6px 16px 6px 40px; position: relative; display: flex; justify-content: space-between; gap: 24px; }
+  .menu hr { border: 0; border-top: 1px solid #e3e3e3; margin: 6px 0; }
+  .menu .hot { background: #e8eaed; }
+  .menu img { position: absolute; left: 12px; top: 6px; width: 16px; height: 16px; }
+  .menu .k { color: #6b6b6b; }
+
+  /* Downloads bubble. */
+  .downloads { position: absolute; right: 14px; top: 52px; width: 380px; background: #fff; border-radius: 10px; padding: 8px 0;
+               box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
+  .downloads h3 { margin: 4px 16px 8px; font-size: 14px; font-weight: 600; }
+  .dl { display: flex; gap: 12px; align-items: center; padding: 8px 16px; }
+  .dl img { width: 54px; height: 34px; object-fit: cover; border-radius: 4px; }
+  .dl b { display: block; font-size: 13px; font-weight: 500; }
+  .dl span { font-size: 12px; color: var(--ui-muted); }
+
+  /* Metadata screenshot. */
+  .meta { display: grid; grid-template-columns: 430px 1fr; gap: 28px; padding: 32px; height: 100%; background: #f4f6f8; }
+  .file { background: #fff; border: 1px solid var(--ui-line); border-radius: 10px; padding: 14px; }
+  .file canvas { display: block; width: 100%; border-radius: 6px; }
+  .file b { display: block; margin-top: 12px; font: 600 13px "Segoe UI", sans-serif; word-break: break-all; }
+  .file span { font-size: 12px; color: var(--ui-muted); }
+  .term { background: #0c1218; color: #cfe3e6; border-radius: 10px; padding: 18px 20px; font: 13.5px/1.75 "Cascadia Mono", Consolas, monospace;
+          white-space: pre; overflow: hidden; }
+  .term .p { color: var(--teal-2); }
+  .term .v { color: #ffd59e; }
+
+  /* Feature grid. */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 1136px; margin: 40px auto 0; }
+  .card { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 14px; padding: 26px; height: 236px; }
+  .card .ico { width: 44px; height: 44px; border-radius: 10px; background: rgba(47, 190, 193, 0.16); display: grid; place-items: center;
+               color: var(--teal-2); font: 700 18px "Segoe UI", sans-serif; margin-bottom: 18px; }
+  .card h3 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+  .card p { margin: 0; font-size: 15px; line-height: 1.55; color: #a9c3cc; }
+  kbd { font: 600 13px "Segoe UI", sans-serif; background: rgba(255, 255, 255, 0.12); border-radius: 5px; padding: 2px 7px; color: #fff; }
+
+  /* Promo tiles. */
+  .promo { display: flex; align-items: center; }
+  .promo > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .promo .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 18, 26, 0.92) 0%, rgba(8, 18, 26, 0.75) 45%, rgba(8, 18, 26, 0) 80%); }
+  .promo .text { position: relative; }
+  .brand { display: flex; align-items: center; }
+  .brand img { display: block; }
+  .brand b { font-weight: 700; letter-spacing: -0.5px; }
+  .tag { color: #d9eef0; }
+  .tag em { font-style: normal; color: var(--teal-2); }
+  .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chips span { border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 5px 14px; font-size: 16px; color: #e6f2f4;
+                background: rgba(8, 18, 26, 0.4); }
+
+  .small { width: 440px; height: 280px; padding: 0 30px; }
+  .small .brand img { width: 56px; height: 56px; margin-right: 14px; }
+  .small .brand b { font-size: 30px; }
+  .small .tag { font-size: 20px; margin-top: 16px; line-height: 1.3; }
+
+  .marquee { width: 1400px; height: 560px; padding: 0 96px; }
+  .marquee .brand img { width: 96px; height: 96px; margin-right: 24px; }
+  .marquee .brand b { font-size: 60px; }
+  .marquee .tag { font-size: 32px; margin: 22px 0 30px; }
+
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// Toolbar and menu sizes use the pixel-aligned small icon; the brand mark is drawn large from the same SVG.
+const ICON = iconUrl(32);
+const MARK = iconUrl(128, { padding: 0 });
+const VIEW = new URLSearchParams(location.search).get("view") || "shot1";
+
+// Domain-warped noise in teal and orange, drawn once at a fixed time so renders are repeatable.
+const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float t; uniform vec2 shift;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 6; i++) { s += a * n(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return s;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / res.y * 2.2 + shift;
+  vec2 q = vec2(fbm(uv + t * 0.05), fbm(uv + vec2(5.2, 1.3)));
+  vec2 w = vec2(fbm(uv + 4.0 * q + vec2(1.7, 9.2) + t * 0.1), fbm(uv + 4.0 * q + vec2(8.3, 2.8)));
+  float f = fbm(uv + 4.0 * w);
+  vec3 c = mix(vec3(0.01, 0.05, 0.1), vec3(0.05, 0.62, 0.68), clamp(f * f * 2.6, 0.0, 1.0));
+  c = mix(c, vec3(1.0, 0.5, 0.22), clamp((length(q) - 0.55) * 2.2, 0.0, 1.0) * clamp(f * 1.6, 0.0, 1.0));
+  c = mix(c, vec3(1.0, 0.86, 0.62), clamp(w.x * w.x * w.x * 1.4, 0.0, 1.0) * 0.6);
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.35);
+  gl_FragColor = vec4(clamp(c * 1.1, 0.0, 1.0), 1.0);
+}`;
+
+function shader(canvas, { t = 3.0, shift = [0, 0] } = {}) {
+  const dpr = 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+  const gl = canvas.getContext("webgl", { preserveDrawingBuffer: true });
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, "attribute vec2 a; void main() { gl_Position = vec4(a, 0, 1); }"));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(p);
+  gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(gl.getUniformLocation(p, "res"), canvas.width, canvas.height);
+  gl.uniform1f(gl.getUniformLocation(p, "t"), t);
+  gl.uniform2f(gl.getUniformLocation(p, "shift"), ...shift);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  return canvas;
+}
+
+// Small 2D charts for the side panels of the demo page.
+function chart(canvas, seed) {
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#0e1a21";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.strokeStyle = seed ? "#ff8a3d" : "#2fbec1";
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let x = 0; x <= canvas.width; x += 4) {
+    const y = canvas.height * (0.5 + 0.3 * Math.sin(x * 0.045 + seed * 2) * Math.cos(x * 0.013 + seed));
+    x ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.stroke();
+  return canvas;
+}
+
+const bar = (url, ext = "") => `
+  <div class="bar"><div class="dots"><i></i><i></i><i></i></div>
+    <div class="url">${url}</div>
+    <div class="ext ${ext ? "on" : ""}"><img src="${ICON}">${ext}</div></div>`;
+
+const demoPage = () => `
+  <div class="demo">
+    <div class="main"><canvas class="gl"></canvas></div>
+    <div class="side">
+      <div class="panel">Frame time<canvas class="chart" data-seed="0" style="height:80px"></canvas></div>
+      <div class="panel">Audio input<canvas class="chart" data-seed="1" style="height:80px"></canvas></div>
+      <div class="panel" style="line-height:1.7">Octaves <b style="float:right;color:#fff">6</b><br>Warp <b style="float:right;color:#fff">4.0</b><br>Seed <b style="float:right;color:#fff">1.7</b></div>
+    </div>
+  </div>`;
+
+const caption = (h, p) => `<div class="caption"><h1>${h}</h1><p>${p}</p></div>`;
+
+const VIEWS = {
+  shot1: () => `
+    <div class="stage shot">
+      ${caption("Right-click any canvas to <em>save it</em>", "2D or WebGL, under overlays or inside iframes. Save it as a file or copy it to the clipboard.")}
+      <div class="win">${bar("<b>example.com</b>/demos/aurora")}
+        <div class="page">${demoPage()}
+          <div class="menu" style="left:430px;top:170px">
+            <div>Save image as…</div><div>Copy image</div><hr>
+            <div class="hot"><img src="${ICON}">CanvasCapture<span class="k">›</span></div><hr>
+            <div>Inspect</div>
+          </div>
+          <div class="menu" style="left:662px;top:244px;min-width:200px">
+            <div class="hot">Save this canvas</div><div>Copy this canvas</div>
+          </div>
+        </div></div>
+    </div>`,
+  shot2: () => `
+    <div class="stage shot">
+      ${caption("One click saves <em>every canvas</em> on the page", "Or press Alt+Shift+S. Full resolution, with no “download multiple files” prompt.")}
+      <div class="win">${bar("<b>example.com</b>/demos/aurora", '<span class="badge">3</span>')}
+        <div class="page">${demoPage()}
+          <div class="downloads" style="top:4px">
+            <h3>Recent downloads</h3>
+            <div class="dl"><img class="thumb" data-i="0"><div><b>example.com-20261202-101530-1.png</b><span>1920×1080 · 2.4 MB · Done</span></div></div>
+            <div class="dl"><img class="thumb" data-i="1"><div><b>example.com-20261202-101530-2.png</b><span>500×160 · 14 KB · Done</span></div></div>
+            <div class="dl"><img class="thumb" data-i="2"><div><b>example.com-20261202-101530-3.png</b><span>500×160 · 15 KB · Done</span></div></div>
+          </div>
+        </div></div>
+    </div>`,
+  shot3: () => `
+    <div class="stage shot">
+      ${caption("Saved <em>your way</em>", "PNG, JPEG or WebP · file name templates and folders · skip small canvases · optional right-click menu")}
+      <div class="win">${bar("CanvasCapture options")}
+        <div class="page"><iframe id="options" style="display:block;border:0;width:100%;height:100%"></iframe></div></div>
+    </div>`,
+  shot4: () => `
+    <div class="stage shot">
+      ${caption("Every image remembers <em>where it came from</em>", "Page title, URL and capture time are saved inside the file, readable by exiftool, Photoshop and Lightroom.")}
+      <div class="win">${bar("Downloads › CanvasCapture › example.com")}
+        <div class="page"><div class="meta">
+          <div class="file"><canvas class="gl" style="height:360px"></canvas>
+            <b>Aurora flow-20261202-101530.png</b><span>1920×1080 PNG · 2.4 MB</span></div>
+          <div class="term"><span class="p">&gt;</span> exiftool -XMP:all "Aurora flow-20261202-101530.png"
+Title                           : <span class="v">Aurora flow · Shader demo</span>
+Description                     : <span class="v">Canvas, 1920x1080</span>
+Source                          : <span class="v">https://example.com/demos/aurora</span>
+Create Date                     : <span class="v">2026:12:02 10:15:30+01:00</span>
+Creator Tool                    : <span class="v">CanvasCapture 2.0</span>
+
+<span class="p">&gt;</span> exiftool -Description "Hero-20261202-101611.png"
+Description                     : <span class="v">Screenshot of a canvas, 960x540</span></div>
+        </div></div></div>
+    </div>`,
+  shot5: () => `
+    <div class="stage shot">
+      ${caption("Built for <em>real-world pages</em>", "Handles the cases where saving a canvas usually goes wrong.")}
+      <div class="grid">
+        <div class="card"><div class="ico">GL</div><h3>WebGL at full resolution</h3><p>Keeps the WebGL drawing buffer readable, everywhere or only on the sites you choose, so WebGL captures come out right instead of blank.</p></div>
+        <div class="card"><div class="ico">⧉</div><h3>Shadow DOM &amp; iframes</h3><p>Finds canvases inside web components and in frames from other sites.</p></div>
+        <div class="card"><div class="ico">✓</div><h3>Never comes back empty</h3><p>Canvases that can't be read are cropped from a screenshot of the tab instead.</p></div>
+        <div class="card"><div class="ico">⌨</div><h3>Keyboard shortcuts</h3><p><kbd>Alt+Shift+S</kbd> saves every canvas, <kbd>Alt+Shift+C</kbd> copies the largest one. Both can be changed.</p></div>
+        <div class="card"><div class="ico">▣</div><h3>Copy to clipboard</h3><p>Paste a canvas straight into a chat, a doc or a tweet, without saving a file.</p></div>
+        <div class="card"><div class="ico">◎</div><h3>Private by design</h3><p>No accounts, no tracking, no servers. Images go straight to your Downloads folder.</p></div>
+      </div>
+    </div>`,
+  small: () => `
+    <div class="stage promo small"><canvas class="gl" data-shift="1.5,0.2"></canvas><div class="shade"></div>
+      <div class="text"><div class="brand"><img src="${MARK}"><b>CanvasCapture</b></div>
+        <div class="tag">Every canvas on the page,<br><em>saved in one click.</em></div></div></div>`,
+  marquee: () => `
+    <div class="stage promo marquee"><canvas class="gl" data-shift="0.4,0.1"></canvas><div class="shade"></div>
+      <div class="text"><div class="brand"><img src="${MARK}"><b>CanvasCapture</b></div>
+        <div class="tag">Every canvas on the page, <em>saved in one click.</em></div>
+        <div class="chips"><span>WebGL &amp; 2D</span><span>PNG · JPEG · WebP</span><span>Right-click a canvas</span><span>Shortcuts</span><span>Source info in every file</span></div></div></div>`,
+  };
+
+// The real options page, with stand-ins for the extension APIs it calls.
+async function loadOptions(frame) {
+  const STUB = `<script>window.chrome = {
+    runtime: { getManifest: () => ({ version: "2.0" }) },
+    commands: { getAll: async () => [{ name: "_execute_action", shortcut: "Alt+Shift+S" }, { name: "copy-canvas", shortcut: "Alt+Shift+C" }] },
+    tabs: { create() {} },
+    storage: { sync: { get: async (d) => ({ ...d, format: "webp", name: "CanvasCapture/{site}/{title}-{date}-{time}" }), set: async () => {} } } };<\/script>`;
+  const html = await (await fetch("../../options.html")).text();
+  frame.srcdoc = html.replace("<head>", `<head><base href="${new URL("../../", location.href)}">${STUB}`);
+  frame.onload = () => {
+    const doc = frame.contentDocument;
+    doc.documentElement.style.colorScheme = "light";
+    doc.querySelector("section + section").scrollIntoView();
+    doc.scrollingElement.scrollTop -= 10;
+  };
+}
+
+document.getElementById("root").innerHTML = VIEWS[VIEW]();
+document.querySelectorAll("canvas.gl").forEach((c) =>
+  shader(c, { shift: (c.dataset.shift || "0,0").split(",").map(Number) })
+);
+document.querySelectorAll("canvas.chart").forEach((c) => chart(c, Number(c.dataset.seed)));
+const sources = [...document.querySelectorAll("canvas.gl, canvas.chart")];
+document.querySelectorAll("img.thumb").forEach((img) => (img.src = sources[img.dataset.i].toDataURL()));
+const frame = document.getElementById("options");
+if (frame) loadOptions(frame);
+</script>
+</body>
+</html>

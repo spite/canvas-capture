@@ -3,25 +3,200 @@
 <head>
 <meta charset="utf-8">
 <title>CanvasCapture options</title>
+<link rel="icon" href="assets/icon48.png">
 <style>
-  :root { color-scheme: light dark; }
-  body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; min-width: 360px; }
-  h1 { font-size: 15px; margin: 0 0 4px; }
-  p { margin: 0 0 12px; opacity: 0.75; }
-  label { display: block; margin: 6px 0; }
-  textarea { width: 100%; box-sizing: border-box; min-height: 90px; font: 13px ui-monospace, monospace; margin-top: 6px; }
-  textarea:disabled { opacity: 0.5; }
-  #status { min-height: 1.5em; margin-top: 8px; font-size: 13px; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --card: #fff; --fg: #1c1e21; --muted: #5f6368; --line: #dadce0;
+    --accent: #1a73e8; --accent-bg: #e8f0fe; --danger: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f2023; --card: #2a2b2f; --fg: #e8eaed; --muted: #9aa0a6; --line: #3c4043;
+      --accent: #8ab4f8; --accent-bg: #2a3446; --danger: #f28b82;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 24px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+  header img { width: 40px; height: 40px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 600; }
+  #version { color: var(--muted); font-size: 13px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  h2 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+  .intro { color: var(--muted); margin: 0 0 20px; }
+  .modes { display: grid; gap: 10px; }
+  .mode { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line);
+          border-radius: 10px; cursor: pointer; }
+  .mode:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+  .mode input { margin: 3px 0 0; accent-color: var(--accent); }
+  .mode strong { display: block; font-weight: 600; }
+  .mode span { color: var(--muted); font-size: 13px; }
+  #sites-panel { margin-top: 20px; }
+  #sites-panel.disabled { opacity: 0.45; pointer-events: none; }
+  form { display: flex; gap: 8px; }
+  form input { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+               color: var(--fg); font: 13px ui-monospace, monospace; }
+  form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { padding: 8px 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--card);
+           font: inherit; font-weight: 600; cursor: pointer; }
+  ul { list-style: none; margin: 12px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+  li { display: flex; align-items: center; justify-content: space-between; padding: 6px 6px 6px 12px;
+       font: 13px ui-monospace, monospace; }
+  li + li { border-top: 1px solid var(--line); }
+  li button { background: none; color: var(--danger); font: 600 12px system-ui, sans-serif; padding: 4px 8px; }
+  li button:hover { background: var(--bg); }
+  li.empty { color: var(--muted); font: 13px system-ui, sans-serif; padding: 12px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  section + section { margin-top: 16px; }
+  .row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; padding: 12px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > label:first-child { font-weight: 600; }
+  .row .hint { grid-column: 2; margin: -6px 0 0; }
+  .seg { justify-self: start; display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg label { padding: 6px 14px; cursor: pointer; font-size: 13px; }
+  .seg label + label { border-left: 1px solid var(--line); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .inline { display: flex; align-items: center; gap: 10px; }
+  .inline.disabled { opacity: 0.45; pointer-events: none; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  .text { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+          font: 13px ui-monospace, monospace; }
+  .text:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[type=number].text { width: 90px; }
+  .text.wide { width: 100%; }
+  .tokens { grid-column: 2; display: flex; flex-wrap: wrap; gap: 5px; margin-top: -4px; }
+  .tokens button { background: var(--accent-bg); color: var(--accent); font: 600 12px system-ui, sans-serif;
+                   padding: 3px 8px; border-radius: 999px; }
+  .tokens .reset { background: none; color: var(--muted); }
+  .preview { display: inline-block; margin-top: 6px; color: var(--fg); font: 12px ui-monospace, monospace;
+             word-break: break-all; }
+  .prefix { color: var(--muted); font: 13px ui-monospace, monospace; }
+  #quality-value { width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+  dt { font: 600 13px ui-monospace, monospace; }
+  dd { margin: 0; color: var(--muted); }
+  .link { background: none; color: var(--accent); padding: 0; font-weight: 600; margin-top: 16px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 16px; min-height: 1.5em; display: flex;
+           justify-content: space-between; }
+  #status { color: var(--accent); }
 </style>
 </head>
 <body>
-  <h1>Preserve WebGL buffers</h1>
-  <p>Forces <code>preserveDrawingBuffer</code> on WebGL canvases so they can be captured at any time. It can slow WebGL pages a little. Changes apply when a page is reloaded.</p>
-  <label><input type="radio" name="preserve" value="always"> On every site</label>
-  <label><input type="radio" name="preserve" value="sites"> Only on these sites (one hostname per line, subdomains included)</label>
-  <textarea id="sites" spellcheck="false" placeholder="shadertoy.com&#10;localhost"></textarea>
-  <label><input type="radio" name="preserve" value="off"> Off</label>
-  <div id="status"></div>
-  <script src="options.js"></script>
+<main>
+  <header>
+    <img src="assets/icon128.png" alt="">
+    <div>
+      <h1>CanvasCapture</h1>
+      <div id="version"></div>
+    </div>
+  </header>
+
+  <section>
+    <h2>Preserve WebGL buffers</h2>
+    <p class="intro">Forces <code>preserveDrawingBuffer</code> on WebGL canvases so they can be saved at full resolution at any time. It can slow WebGL pages a little. On sites where it is off, WebGL canvases are captured right after a frame is drawn, or cropped from a screenshot of the tab.</p>
+
+    <div class="modes">
+      <label class="mode">
+        <input type="radio" name="preserve" value="always">
+        <div><strong>On every site</strong><span>Best capture quality everywhere.</span></div>
+      </label>
+      <label class="mode">
+        <input type="radio" name="preserve" value="sites">
+        <div><strong>Only on chosen sites</strong><span>Leave other sites untouched. With no sites listed, it is off everywhere.</span></div>
+      </label>
+    </div>
+
+    <div id="sites-panel">
+      <form id="add">
+        <input id="site" placeholder="shadertoy.com" spellcheck="false" autocomplete="off" aria-label="Site">
+        <button type="submit">Add</button>
+      </form>
+      <p class="hint">A hostname or URL. Subdomains are included; several can be pasted at once.</p>
+      <ul id="sites"></ul>
+    </div>
+    <p class="hint">Changes here apply when a page is reloaded. Other settings apply right away.</p>
+  </section>
+
+  <section>
+    <h2>Saving</h2>
+    <div class="row">
+      <label>Format</label>
+      <div class="seg">
+        <label><input type="radio" name="format" value="png">PNG</label>
+        <label><input type="radio" name="format" value="jpeg">JPEG</label>
+        <label><input type="radio" name="format" value="webp">WebP</label>
+      </div>
+    </div>
+    <div class="row">
+      <label for="quality">Quality</label>
+      <div class="inline" id="quality-row">
+        <input type="range" id="quality" min="0.5" max="1" step="0.01">
+        <span id="quality-value"></span>
+      </div>
+    </div>
+    <div class="row">
+      <label for="fill">Background</label>
+      <div class="inline">
+        <input type="checkbox" id="fill">
+        <label for="fill" id="fill-label">Fill transparent areas with</label>
+        <input type="color" id="fill-color">
+      </div>
+      <p class="hint" id="fill-hint">JPEG has no transparency, so it is always filled.</p>
+    </div>
+    <div class="row">
+      <label for="name">File name</label>
+      <input class="text wide" id="name" spellcheck="false" autocomplete="off">
+      <div class="tokens">
+        <button type="button" data-token="{site}">site</button>
+        <button type="button" data-token="{title}">page title</button>
+        <button type="button" data-token="{date}">date</button>
+        <button type="button" data-token="{time}">time</button>
+        <button type="button" data-token="{size}">size</button>
+        <button type="button" data-token="{n}">number</button>
+        <button type="button" class="reset" id="name-reset">Reset</button>
+      </div>
+      <p class="hint">Use <code>/</code> for folders inside Downloads. When several canvases are saved, a number is added unless the name has one.<br>
+        <span class="preview" id="name-preview"></span></p>
+    </div>
+    <div class="row">
+      <label for="metadata">Source info</label>
+      <div class="inline">
+        <input type="checkbox" id="metadata">
+        <label for="metadata">Store the page title, URL and capture time in each image</label>
+      </div>
+      <p class="hint">Readable in exiftool, Photoshop, Lightroom and most image viewers. Turn it off if you share images and don't want their source URL in them.</p>
+    </div>
+    <div class="row">
+      <label for="min-size">Skip small canvases</label>
+      <div class="inline">
+        <input class="text" type="number" id="min-size" min="0" step="1">
+        <span>px wide or tall</span>
+      </div>
+      <p class="hint">Canvases smaller than this on either side are skipped, such as stats meters and other small UI. 0 saves every canvas. Doesn't apply to "Save this canvas".</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Shortcuts &amp; menu</h2>
+    <label class="mode" id="menu-toggle">
+      <input type="checkbox" id="context-menu">
+      <div><strong>Show in the right-click menu</strong><span>Adds <em>Save this canvas</em> and <em>Copy this canvas</em>, which pick the canvas under the cursor even beneath overlays.</span></div>
+    </label>
+    <p class="intro" style="margin-top: 16px">Copying always uses PNG. The copy shortcut copies the largest canvas on the page.</p>
+    <dl id="shortcuts"></dl>
+    <button class="link" id="edit-shortcuts">Change shortcuts…</button>
+  </section>
+
+  <footer>
+    <span></span>
+    <span id="status"></span>
+  </footer>
+</main>
+<script src="settings.js"></script>
+<script src="options.js"></script>
 </body>
 </html>

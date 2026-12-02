@@ -2,24 +2,65 @@
   "manifest_version": 3,
   "name": "CanvasCapture",
   "short_name": "CanvasCapture",
-  "description": "Save every canvas on the page, including WebGL, as PNG images",
-  "version": "1.2",
+  "description": "Save any canvas as PNG, JPEG or WebP: WebGL, 2D, iframes and shadow DOM. One click, a shortcut or right-click.",
+  "version": "2.0",
   "minimum_chrome_version": "119",
   "icons": {
     "16": "assets/icon16.png",
+    "32": "assets/icon32.png",
     "48": "assets/icon48.png",
     "128": "assets/icon128.png"
   },
   "action": {
-    "default_title": "Capture canvas!"
+    "default_title": "Capture canvas!",
+    "default_icon": {
+      "16": "assets/icon16.png",
+      "32": "assets/icon32.png"
+    }
   },
   "options_ui": {
     "page": "options.html",
-    "open_in_tab": false
+    "open_in_tab": true
   },
-  "permissions": ["scripting", "activeTab", "downloads", "storage"],
-  "host_permissions": ["<all_urls>"],
+  "permissions": [
+    "scripting",
+    "downloads",
+    "storage",
+    "offscreen",
+    "contextMenus",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "pick.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Save all canvases"
+    },
+    "copy-canvas": {
+      "suggested_key": {
+        "default": "Alt+Shift+C"
+      },
+      "description": "Copy the largest canvas to the clipboard"
+    }
   }
 }

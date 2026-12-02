@@ -1,0 +1,55 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CanvasCapture icons</title>
+<style>
+  body { margin: 0; padding: 20px; font: 13px "Segoe UI", sans-serif; color: #444; }
+  h2 { font-size: 14px; margin: 14px 0 6px; }
+  .row { display: flex; align-items: flex-end; gap: 24px; padding: 14px; margin-bottom: 8px; border-radius: 8px; }
+  .light { background: #f1f3f4; }
+  .dark { background: #202124; color: #bbb; }
+  figure { margin: 0; text-align: center; }
+  figure img { display: block; margin: 0 auto 4px; }
+  .zoom { image-rendering: pixelated; }
+</style>
+<script src="icon.js"></script>
+</head>
+<body>
+<div id="sheet"></div>
+<script>
+// Logs the PNGs of the current ICON_STYLE for the render script, and shows every style on a preview sheet.
+const SIZES = [16, 32, 48, 128];
+
+async function png(size, style) {
+  const img = new Image();
+  img.src = iconUrl(size, { style });
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  c.getContext("2d").drawImage(img, 0, 0);
+  return c.toDataURL("image/png");
+}
+
+(async () => {
+  const sheet = document.getElementById("sheet");
+  for (const style of ICON_STYLES) {
+    sheet.insertAdjacentHTML("beforeend", `<h2>${style}${style === ICON_STYLE ? " (current)" : ""}</h2>`);
+    const row = document.createElement("div");
+    row.className = "row light";
+    const dark = document.createElement("div");
+    dark.className = "row dark";
+    for (const size of SIZES) {
+      const url = await png(size, style);
+      if (style === ICON_STYLE) console.log(`ICON ${size} ${url}`);
+      row.insertAdjacentHTML("beforeend", `<figure><img src="${url}"><span>${size}</span></figure>`);
+      dark.insertAdjacentHTML("beforeend", `<figure><img src="${url}"><span>${size}</span></figure>`);
+      if (size <= 32) row.insertAdjacentHTML("beforeend", `<figure><img class="zoom" src="${url}" width="${size * 5}"><span>${size} × 5</span></figure>`);
+    }
+    sheet.append(row, dark);
+  }
+  console.log("ICON done");
+})();
+</script>
+</body>
+</html>
