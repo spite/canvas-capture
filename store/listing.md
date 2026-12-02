@@ -79,4 +79,4 @@ Save the contents of canvas elements on web pages as image files or to the clipb
 
 Tick all three certifications (no selling, no unrelated use, no creditworthiness use).
 
-**Privacy policy URL:** link to `PRIVACY.md` in the public repository on GitHub.
+**Privacy policy URL:** `https://spite.github.io/canvas-capture/privacy.html` (the landing page's copy of `PRIVACY.md`).

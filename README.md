@@ -59,3 +59,4 @@ Open `chrome://extensions`, enable Developer mode, click **Load unpacked** and s
 - `python3 build.py` packages the extension as `dist/canvas-capture-<version>.zip`.
 - `python3 store/src/render.py` renders the icons into `assets/` and the store images into `store/`, with headless Chrome.
 - `store/listing.md` has the text for every field of the Web Store dashboard; `PRIVACY.md` is the privacy policy.
+- `docs/` is the landing page and privacy page for GitHub Pages (Settings → Pages → Deploy from a branch → `/docs`). Set `STORE_URL` in `docs/index.html` once the store listing is live.

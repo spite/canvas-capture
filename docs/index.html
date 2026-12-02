@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CanvasCapture: save any canvas as an image</title>
+<meta name="description" content="A Chrome extension that saves every canvas on the page, including WebGL, as PNG, JPEG or WebP. One click, a shortcut or right-click.">
+<link rel="icon" href="img/icon-128.png">
+<meta property="og:title" content="CanvasCapture">
+<meta property="og:description" content="Every canvas on the page, saved in one click. WebGL included.">
+<meta property="og:image" content="https://spite.github.io/canvas-capture/img/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  :root {
+    --ink: #0b1620; --ink-2: #111f2a; --line: rgba(255, 255, 255, 0.09); --text: #e6f0f2; --muted: #9db5bd;
+    --teal: #2fbec1; --teal-dark: #13818d; --orange: #ff8a4c;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; overflow-x: clip; background: var(--ink); color: var(--text); font: 17px/1.6 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: var(--teal); }
+  code, kbd { font: 0.88em ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  kbd { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 7px; color: #fff; }
+  .wrap { width: min(1120px, 100% - 48px); margin: 0 auto; }
+
+  /* Hero */
+  .hero { position: relative; min-height: min(92vh, 760px); display: flex; align-items: center; overflow: hidden; }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                 background: linear-gradient(90deg, rgba(8, 18, 26, 0.94) 0%, rgba(8, 18, 26, 0.72) 45%, rgba(8, 18, 26, 0.05) 85%),
+                             linear-gradient(0deg, var(--ink) 0%, rgba(11, 22, 32, 0) 25%); }
+  .hero .wrap { position: relative; z-index: 1; padding: 80px 0 110px; pointer-events: none; }
+  .hero .wrap > * { pointer-events: auto; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand img { width: 76px; height: 76px; }
+  .brand span { font-size: 22px; font-weight: 600; letter-spacing: -0.2px; }
+  h1 { font-size: clamp(38px, 6vw, 64px); line-height: 1.08; letter-spacing: -1.5px; margin: 26px 0 18px; max-width: 13em; }
+  h1 em { font-style: normal; color: var(--teal); }
+  .lede { font-size: clamp(18px, 2vw, 21px); color: #cfe0e4; max-width: 34em; margin: 0 0 34px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 12px; font-weight: 600;
+         text-decoration: none; font-size: 17px; transition: transform 0.15s, background 0.15s; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--teal); color: #062227; }
+  .btn.primary:hover { background: #48d0d2; }
+  .btn.ghost { color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(8, 18, 26, 0.35); }
+  .btn.ghost:hover { background: rgba(255, 255, 255, 0.08); }
+  .btn svg { width: 20px; height: 20px; }
+  .fine { margin-top: 18px; font-size: 14px; color: var(--muted); }
+  .try { position: absolute; right: 24px; bottom: 28px; z-index: 1; font-size: 13px; color: rgba(255, 255, 255, 0.75);
+         background: rgba(8, 18, 26, 0.55); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; backdrop-filter: blur(6px); }
+
+  section { padding: 96px 0; }
+  section + section { border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.8px; line-height: 1.15; margin: 0 0 14px; }
+  h2 em { font-style: normal; color: var(--teal); }
+  .intro { color: var(--muted); font-size: 19px; max-width: 40em; margin: 0 0 44px; }
+
+  /* Screenshots */
+  /* Full-bleed carousel: starts aligned with the content and scrolls to the window edges. */
+  .gallery { --edge: max(24px, calc((100vw - 1120px) / 2)); display: grid; grid-auto-flow: column; grid-auto-columns: min(860px, 86vw);
+             gap: 22px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--edge);
+             padding: 4px var(--edge) 24px; margin-inline: calc(50% - 50vw); scrollbar-color: #2a3c48 transparent; }
+  .gallery img { width: 100%; height: auto; display: block; border-radius: 14px; scroll-snap-align: start;
+                 border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45); }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .feature { background: var(--ink-2); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .feature .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 18px;
+                  background: rgba(47, 190, 193, 0.14); color: var(--teal); }
+  .feature .ico svg { width: 24px; height: 24px; }
+  .feature h3 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.2px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 16px; }
+
+  /* WebGL explainer */
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; }
+  .split p { color: #c3d5da; }
+  .frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .frame { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--ink-2); }
+  .frame canvas, .frame .blank { display: block; width: 100%; aspect-ratio: 4 / 3; }
+  .frame .blank { background: repeating-conic-gradient(#1a2a35 0 25%, #14222c 0 50%) 0 0 / 16px 16px; }
+  .frame span { display: block; padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .frame b { color: var(--text); font-weight: 600; }
+  .frame.good { border-color: rgba(47, 190, 193, 0.55); }
+
+  /* Options and shortcuts */
+  .cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 56px; }
+  .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+  .list li { padding-left: 30px; position: relative; color: #c3d5da; }
+  .list li::before { content: ""; position: absolute; left: 4px; top: 0.62em; width: 10px; height: 10px; border-radius: 3px; background: var(--teal); }
+  .list b { color: var(--text); }
+  .list code { overflow-wrap: anywhere; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; color: #c3d5da; }
+  td:first-child { white-space: nowrap; padding-right: 20px; }
+  .note { font-size: 14px; color: var(--muted); margin-top: 14px; }
+
+  /* FAQ */
+  details { border-bottom: 1px solid var(--line); padding: 4px 0; }
+  summary { cursor: pointer; list-style: none; padding: 16px 32px 16px 0; font-size: 19px; font-weight: 600; position: relative; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; position: absolute; right: 4px; top: 12px; font-size: 24px; color: var(--teal); font-weight: 400; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 0 0 18px; color: #c3d5da; max-width: 46em; }
+
+  .final { text-align: center; }
+  .final .cta { justify-content: center; }
+  .final img { width: 84px; height: 84px; margin-bottom: 20px; }
+  footer { border-top: 1px solid var(--line); padding: 34px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+  footer nav { display: flex; gap: 22px; }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 860px) {
+    .split, .cols { grid-template-columns: 1fr; gap: 36px; }
+    .hero::after { background: linear-gradient(0deg, var(--ink) 0%, rgba(8, 18, 26, 0.8) 40%, rgba(8, 18, 26, 0.55) 100%); }
+    .try { display: none; }
+    section { padding: 72px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <canvas id="hero" aria-label="Animated WebGL artwork"></canvas>
+  <div class="wrap">
+    <div class="brand"><img src="img/icon-128.png" alt=""><span>CanvasCapture</span></div>
+    <h1>Every canvas on the page, <em>saved in one click.</em></h1>
+    <p class="lede">A Chrome extension that saves WebGL and 2D canvases as PNG, JPEG or WebP, from the toolbar, a keyboard shortcut or the right-click menu. WebGL included, and it doesn't come out blank.</p>
+    <div class="cta">
+      <a class="btn primary" id="store-link" href="https://chromewebstore.google.com/search/CanvasCapture">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42L11 13.6V4a1 1 0 0 1 1-1Zm-8 15a1 1 0 0 1 1 1v1h14v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>
+        Add to Chrome</a>
+      <a class="btn ghost" href="https://github.com/spite/canvas-capture">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>
+        Source on GitHub</a>
+    </div>
+    <p class="fine">Free and open source · No tracking · Chrome 119 or later</p>
+  </div>
+  <div class="try">This is a WebGL canvas. With CanvasCapture installed, right-click it.</div>
+</header>
+
+<main>
+  <section id="screenshots">
+    <div class="wrap">
+      <h2>See it <em>in action</em></h2>
+      <p class="intro">Save every canvas at once, or right-click to pick one. Choose the format and the file names, and keep track of where each image came from.</p>
+      <div class="gallery">
+        <img src="img/screenshot-1.webp" width="1280" height="800" alt="Right-clicking a WebGL canvas shows CanvasCapture's Save this canvas and Copy this canvas items">
+        <img src="img/screenshot-2.webp" width="1280" height="800" loading="lazy" alt="One click on the toolbar button saves the three canvases on a page">
+        <img src="img/screenshot-3.webp" width="1280" height="800" loading="lazy" alt="The options page: format, quality, background, file name template, source info and minimum size">
+        <img src="img/screenshot-4.webp" width="1280" height="800" loading="lazy" alt="exiftool showing the page title, URL and capture time stored in a saved image">
+        <img src="img/screenshot-5.webp" width="1280" height="800" loading="lazy" alt="Feature overview: WebGL, shadow DOM and iframes, screenshot fallback, shortcuts, clipboard, privacy">
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>Built for the canvases <em>that are hard to save</em></h2>
+      <p class="intro">Generative art, WebGL demos, charts, games, maps and drawing apps: if it's drawn on a canvas, you can keep it.</p>
+      <div class="features">
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg></div>
+          <h3>WebGL at full resolution</h3><p>Keeps the WebGL image readable, on every site or only on the ones you choose, so captures come out right instead of blank.</p></div>
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4"/><path d="M15 3h4a2 2 0 0 1 2 2v4"/><path d="M9 21H5a2 2 0 0 1-2-2v-4"/><path d="M15 21h4a2 2 0 0 0 2-2v-4"/><circle cx="12" cy="12" r="3"/></svg></div>
+          <h3>Right-click one canvas</h3><p><b>Save this canvas</b> and <b>Copy this canvas</b> appear only over a canvas, and find it even under overlays.</p></div>
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></div>
+          <h3>Shadow DOM &amp; iframes</h3><p>Finds canvases inside web components and in frames, including frames from other sites.</p></div>
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <h3>Never empty-handed</h3><p>A canvas that can't be read directly is cropped from a screenshot of the tab instead. No canvas at all? You get the visible tab.</p></div>
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg></div>
+          <h3>Remembers the source</h3><p>Page title, URL and capture time are stored inside each image as XMP, readable in exiftool, Photoshop and Lightroom.</p></div>
+        <div class="feature"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <h3>Private by design</h3><p>No accounts, no analytics, no servers. Images go straight to your Downloads folder or your clipboard.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="webgl">
+    <div class="wrap split">
+      <div>
+        <h2>Why WebGL captures <em>usually come out blank</em></h2>
+        <p>By default, a WebGL canvas throws its image away as soon as it has been shown on screen. Read it a moment later, which is what most ways of saving a canvas do, and you get an empty picture.</p>
+        <p>CanvasCapture runs a tiny script before the page does and asks WebGL to keep the image (<code>preserveDrawingBuffer</code>), so it can be saved at any moment. You can turn this on for every site, or only for the sites you choose.</p>
+        <p>On sites where it's off, CanvasCapture saves the canvas right after the page draws a frame, and falls back to a screenshot of the tab if even that misses.</p>
+      </div>
+      <div class="frames">
+        <div class="frame"><canvas class="mini" data-shift="2.1,0.4"></canvas><span><b>On screen</b><br>what you see</span></div>
+        <div class="frame"><div class="blank"></div><span><b>Saved naively</b><br>empty image</span></div>
+        <div class="frame good"><canvas class="mini" data-shift="2.1,0.4"></canvas><span><b>CanvasCapture</b><br>full resolution</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="options">
+    <div class="wrap cols">
+      <div>
+        <h2>Saved <em>your way</em></h2>
+        <ul class="list">
+          <li><b>PNG, JPEG or WebP</b>, with a quality setting and an optional background colour for transparent areas.</li>
+          <li><b>File name templates with folders</b>: <code>CanvasCapture/{site}/{title}-{date}-{time}</code>, plus <code>{size}</code> and <code>{n}</code>.</li>
+          <li><b>Skip small canvases</b> such as FPS meters and other UI widgets.</li>
+          <li><b>Source info</b> in every file, or turn it off for images you'll share.</li>
+          <li><b>Right-click menu</b> on or off.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Shortcuts</h2>
+        <table>
+          <tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></td><td>Save every canvas on the page</td></tr>
+          <tr><td><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></td><td>Copy the largest canvas to the clipboard</td></tr>
+          <tr><td>Toolbar button</td><td>Save every canvas on the page</td></tr>
+          <tr><td>Right-click a canvas</td><td>Save or copy just that one</td></tr>
+        </table>
+        <p class="note">Change the shortcuts at <code>chrome://extensions/shortcuts</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <details><summary>Why does it need access to all sites?</summary>
+        <p>To keep WebGL images readable, a small script has to run on the page before the page's own scripts create their canvases, and Chrome only allows that with site access granted in advance. Site access is also what lets it capture canvases inside iframes from other sites and take the screenshot fallback. Nothing is sent anywhere: see the <a href="privacy.html">privacy policy</a>.</p></details>
+      <details><summary>Does keeping the WebGL image slow pages down?</summary>
+        <p>A little, on some WebGL pages, since the browser has to keep each frame around. If you'd rather not have that everywhere, set it to <b>Only on chosen sites</b> in the options and list the sites you capture from. Elsewhere, captures use frame timing and the screenshot fallback.</p></details>
+      <details><summary>Why is a capture sometimes smaller than the canvas?</summary>
+        <p>That's the screenshot fallback: when a canvas can't be read directly, CanvasCapture crops it from a screenshot of the tab, which is at screen resolution and covers only the part in view. The image's description says when this happened.</p></details>
+      <details><summary>The right-click items don't appear.</summary>
+        <p>They only show over a canvas, on pages loaded after the extension was installed or updated, so reload the page. Some apps block the right-click menu altogether; the toolbar button and the shortcuts still work there.</p></details>
+      <details><summary>Can I keep a canvas on my own site from being captured?</summary>
+        <p>Give it a <code>skip-capture</code> attribute: <code>&lt;canvas skip-capture&gt;</code>. It's skipped when saving every canvas on the page.</p></details>
+      <details><summary>Does it work in Edge, Brave or other Chromium browsers?</summary>
+        <p>It's built for Chrome 119 and later. Other Chromium browsers that install extensions from the Chrome Web Store generally work too, but they aren't tested.</p></details>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <img src="img/icon-128.png" alt="">
+      <h2>Keep the canvases <em>you love</em></h2>
+      <p class="intro" style="margin: 0 auto 32px">Free, open source and private.</p>
+      <div class="cta"><a class="btn primary store" href="https://chromewebstore.google.com/search/CanvasCapture">Add to Chrome</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>CanvasCapture by <a href="https://github.com/spite">@spite</a></span>
+    <nav><a href="https://github.com/spite/canvas-capture">GitHub</a><a href="https://github.com/spite/canvas-capture/issues">Report an issue</a><a href="privacy.html">Privacy</a></nav>
+  </div>
+</footer>
+
+<script>
+// Chrome Web Store link: replace with the listing URL once it's published.
+const STORE_URL = "https://chromewebstore.google.com/search/CanvasCapture";
+document.querySelectorAll("#store-link, .store").forEach((a) => (a.href = STORE_URL));
+
+// Domain-warped noise in teal and orange, the same artwork as the store images.
+const FRAG = `
+precision highp float;
+uniform vec2 res; uniform float t; uniform vec2 shift;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 6; i++) { s += a * n(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return s;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / res.y * 2.2 + shift;
+  vec2 q = vec2(fbm(uv + t * 0.05), fbm(uv + vec2(5.2, 1.3)));
+  vec2 w = vec2(fbm(uv + 4.0 * q + vec2(1.7, 9.2) + t * 0.1), fbm(uv + 4.0 * q + vec2(8.3, 2.8)));
+  float f = fbm(uv + 4.0 * w);
+  vec3 c = mix(vec3(0.01, 0.05, 0.1), vec3(0.05, 0.62, 0.68), clamp(f * f * 2.6, 0.0, 1.0));
+  c = mix(c, vec3(1.0, 0.5, 0.22), clamp((length(q) - 0.55) * 2.2, 0.0, 1.0) * clamp(f * 1.6, 0.0, 1.0));
+  c = mix(c, vec3(1.0, 0.86, 0.62), clamp(w.x * w.x * w.x * 1.4, 0.0, 1.0) * 0.6);
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.35);
+  gl_FragColor = vec4(clamp(c * 1.1, 0.0, 1.0), 1.0);
+}`;
+
+function artwork(canvas, { scale = 1, shift = [0, 0] } = {}) {
+  const gl = canvas.getContext("webgl", { antialias: false });
+  if (!gl) return null;
+  const compile = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    return s;
+  };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compile(gl.VERTEX_SHADER, "attribute vec2 a; void main() { gl_Position = vec4(a, 0, 1); }"));
+  gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.uniform2f(gl.getUniformLocation(prog, "shift"), ...shift);
+  const uRes = gl.getUniformLocation(prog, "res");
+  const uT = gl.getUniformLocation(prog, "t");
+  return (t) => {
+    // Renders below device resolution; the artwork is soft enough not to need more.
+    const w = Math.max(1, Math.round(canvas.clientWidth * scale));
+    const h = Math.max(1, Math.round(canvas.clientHeight * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    gl.viewport(0, 0, w, h);
+    gl.uniform2f(uRes, w, h);
+    gl.uniform1f(uT, t);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+}
+
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const hero = document.getElementById("hero");
+const drawHero = artwork(hero, { scale: Math.min(devicePixelRatio, 1.5) * 0.6, shift: [0.2, 0.1] });
+let visible = true;
+new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(hero);
+
+if (drawHero) {
+  const start = performance.now();
+  let last = -Infinity;
+  // Capped at 30 fps: the motion is slow, and the shader is heavy for a background.
+  const frame = (now) => {
+    if (visible && !document.hidden && now - last > 32) {
+      last = now;
+      drawHero(3 + ((now - start) / 1000) * 0.6);
+    }
+    if (!still) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+document.querySelectorAll("canvas.mini").forEach((c) => {
+  const draw = artwork(c, { scale: Math.min(devicePixelRatio, 2), shift: c.dataset.shift.split(",").map(Number) });
+  if (draw) requestAnimationFrame(() => draw(3));
+});
+</script>
+</body>
+</html>

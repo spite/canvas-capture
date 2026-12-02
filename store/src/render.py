@@ -3,7 +3,8 @@
 
     python3 store/src/render.py            # icons and store images
     python3 store/src/render.py icons      # only assets/icon*.png
-    python3 store/src/render.py store      # only store/*.png
+    python3 store/src/render.py store      # only store/*.png and the landing page's docs/img
+    python3 store/src/render.py docs       # only docs/img, from the existing store images
 
 Set CHROME to the browser binary if it isn't found. Works from WSL with Windows Chrome.
 """
@@ -105,6 +106,22 @@ def render_store():
         print(f"store: {target.relative_to(ROOT)}")
 
 
+def export_docs():
+    """Copies the images into the landing page: WebP screenshots, the icon, and a JPEG for link previews."""
+    from PIL import Image
+
+    out = ROOT / "docs" / "img"
+    out.mkdir(parents=True, exist_ok=True)
+    for i in range(1, 6):
+        Image.open(STORE / f"screenshot-{i}.png").convert("RGB").save(out / f"screenshot-{i}.webp", quality=86, method=6)
+    # 1200x630 for link previews: the marquee scaled to that height, keeping the left side with the text.
+    Image.open(STORE / "promo-marquee-1400x560.png").convert("RGB").resize((1575, 630), Image.LANCZOS).crop(
+        (0, 0, 1200, 630)
+    ).save(out / "og.jpg", quality=88)
+    shutil.copyfile(STORE / "icon-128.png", out / "icon-128.png")
+    print(f"docs: {out.relative_to(ROOT)} ({len(list(out.iterdir()))} files)")
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     try:
@@ -112,6 +129,8 @@ def main():
             render_icons()
         if what in ("all", "store"):
             render_store()
+        if what in ("all", "store", "docs"):
+            export_docs()
     finally:
         reap()
         shutil.rmtree(PROFILE_DIR, ignore_errors=True)
