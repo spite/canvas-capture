@@ -1,6 +1,8 @@
 # CanvasCapture
 
-A Chrome extension that saves every `<canvas>` on the page as a PNG with one click, including WebGL canvases, canvases inside shadow DOM and canvases in iframes.
+A Chrome extension that saves every `<canvas>` on the page as PNG, JPEG or WebP with one click, including WebGL canvases, canvases inside shadow DOM and canvases in iframes.
+
+**[Website](https://spite.github.io/canvas-capture/)** · [Privacy policy](https://spite.github.io/canvas-capture/privacy.html)
 
 ## Usage
 
